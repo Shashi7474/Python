@@ -1,0 +1,47 @@
+import sys
+
+def main():
+    data = sys.stdin.read().split()
+    m = int(data[0])
+    toks = data[1:1 + m]
+    vals = {}
+    total = 0
+    log = []
+    marks = []
+    out = []
+    for tk in toks:
+        c = tk[0]
+        if c == 'S':
+            k, v = tk[1:].split('=')
+            k = int(k); v = int(v)
+            old = vals.get(k)
+            if marks:
+                log.append((k, old))
+            if old is not None:
+                total -= old
+            vals[k] = v
+            total += v
+        elif c == 'G':
+            out.append(vals.get(int(tk[1:]), -1))
+        elif c == 'T':
+            out.append(total)
+        elif c == 'B':
+            marks.append(len(log))
+        elif c == 'D':
+            mk = marks.pop()
+            while len(log) > mk:
+                k, old = log.pop()
+                cur = vals[k]
+                total -= cur
+                if old is None:
+                    del vals[k]
+                else:
+                    vals[k] = old
+                    total += old
+        else:  # K
+            marks.pop()
+            if not marks:
+                log.clear()
+    sys.stdout.write(" ".join(map(str, out)) + "\n")
+
+main()
