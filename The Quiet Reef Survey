@@ -1,0 +1,150 @@
+import sys
+
+def main():
+    data = sys.stdin.buffer.read().split()
+    n, L, K = int(data[0]), int(data[1]), int(data[2])
+    g = [0] * n
+    t = [0] * n
+    for i in range(n):
+        g[i] = int(data[3 + 2 * i])
+        t[i] = int(data[4 + 2 * i])
+
+    P = [0] * (n + 1)
+    for i in range(n):
+        P[i + 1] = P[i] + g[i]
+
+    N = 1
+    h = 0
+    while N < n:
+        N <<= 1
+        h += 1
+    NEG = -(1 << 62)
+    val = [NEG] * (2 * N)
+    idx = [0] * (2 * N)
+    d = [0] * N if N > 0 else []
+    for i in range(N):
+        idx[N + i] = i
+    for i in range(n):
+        val[N + i] = -P[i]
+    for p in range(N - 1, 0, -1):
+        a, b = val[2 * p], val[2 * p + 1]
+        if a >= b:
+            val[p] = a
+            idx[p] = idx[2 * p]
+        else:
+            val[p] = b
+            idx[p] = idx[2 * p + 1]
+
+    def build(p):
+        p >>= 1
+        while p >= 1:
+            a, b = val[2 * p], val[2 * p + 1]
+            if a >= b:
+                val[p] = a + d[p]
+                idx[p] = idx[2 * p]
+            else:
+                val[p] = b + d[p]
+                idx[p] = idx[2 * p + 1]
+            p >>= 1
+
+    def push(p):
+        for s in range(h, 0, -1):
+            i = p >> s
+            v = d[i]
+            if v:
+                c = 2 * i
+                val[c] += v
+                val[c + 1] += v
+                if c < N:
+                    d[c] += v
+                    d[c + 1] += v
+                d[i] = 0
+
+    def add(l, r, v):  # inclusive l..r
+        if v == 0:
+            return
+        l += N
+        r += N + 1
+        l0, r0 = l, r - 1
+        while l < r:
+            if l & 1:
+                val[l] += v
+                if l < N:
+                    d[l] += v
+                l += 1
+            if r & 1:
+                r -= 1
+                val[r] += v
+                if r < N:
+                    d[r] += v
+            l >>= 1
+            r >>= 1
+        build(l0)
+        build(r0)
+
+    def query(l, r):  # inclusive, returns (best value, leftmost index)
+        l += N
+        r += N + 1
+        push(l)
+        push(r - 1)
+        bv = NEG * 4
+        bi = -1
+        while l < r:
+            if l & 1:
+                if val[l] > bv or (val[l] == bv and idx[l] < bi):
+                    bv = val[l]
+                    bi = idx[l]
+                l += 1
+            if r & 1:
+                r -= 1
+                if val[r] > bv or (val[r] == bv and idx[r] < bi):
+                    bv = val[r]
+                    bi = idx[r]
+            l >>= 1
+            r >>= 1
+        return bv, bi
+
+    # stacks hold (value, start)
+    mx_v, mx_s = [], []
+    mn_v, mn_s = [], []
+
+    best = None
+    bl = br = 0
+    for r in range(n):
+        x = t[r]
+        start = r
+        # max stack
+        e = r - 1
+        while mx_v and mx_v[-1] <= x:
+            v = mx_v.pop()
+            s = mx_s.pop()
+            if x != v:
+                add(s, e, -K * (x - v))
+            e = s - 1
+            start = s
+        mx_v.append(x)
+        mx_s.append(start)
+        # min stack
+        start = r
+        e = r - 1
+        while mn_v and mn_v[-1] >= x:
+            v = mn_v.pop()
+            s = mn_s.pop()
+            if x != v:
+                add(s, e, -K * (v - x))
+            e = s - 1
+            start = s
+        mn_v.append(x)
+        mn_s.append(start)
+
+        lo = max(0, r - L + 1)
+        bv, bi = query(lo, r)
+        score = P[r + 1] + bv
+        if best is None or score > best:
+            best = score
+            bl, br = bi, r
+
+    print(best)
+    print(bl + 1, br + 1)
+
+main()
